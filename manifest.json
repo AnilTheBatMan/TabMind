@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "TabMind — Smart Workspace, AI Summary & Focus",
+  "version": "1.0.0",
+  "description": "Auto-group tabs, save workspaces, highlight & export web notes, summarize pages, and block distractions from Chrome's Side Panel.",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "sidePanel",
+    "storage",
+    "contextMenus",
+    "alarms",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "action": {
+    "default_title": "Open TabMind Side Panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
