@@ -181,40 +181,30 @@ function withTimeout(promise, ms, message) {
 async function extractTabTextDirect(tab) {
   const errors = [];
 
-  // 1. Primary path: read directly from content.js already running in the tab
   try {
     const contentRes = await withTimeout(
       chrome.tabs.sendMessage(tab.id, { type: "EXTRACT_PAGE_CONTENT" }),
       2500,
       "content.js timeout"
     );
-    if (contentRes?.text) {
-      return contentRes;
-    }
+    if (contentRes?.text) return contentRes;
     errors.push("content.js returned empty text");
   } catch (err) {
     errors.push(`content.js: ${err.message}`);
   }
 
-  // 2. Fallback path: ask background service worker to run executeScript
   try {
     const bgRes = await withTimeout(
-      chrome.runtime.sendMessage({
-        type: "EXTRACT_TAB_TEXT",
-        tabId: tab.id
-      }),
+      chrome.runtime.sendMessage({ type: "EXTRACT_TAB_TEXT", tabId: tab.id }),
       3000,
       "background executeScript timeout"
     );
-    if (bgRes?.ok && bgRes.data?.text) {
-      return bgRes.data;
-    }
+    if (bgRes?.ok && bgRes.data?.text) return bgRes.data;
     errors.push(`bg executeScript: ${bgRes?.error || "no data"}`);
   } catch (err) {
     errors.push(`background: ${err.message}`);
   }
 
-  // 3. Final DOM fallback: run chrome.scripting.executeScript directly
   if (chrome.scripting) {
     try {
       const results = await withTimeout(
@@ -245,9 +235,7 @@ async function extractTabTextDirect(tab) {
         3000,
         "direct executeScript timeout"
       );
-      if (results?.[0]?.result?.text) {
-        return results[0].result;
-      }
+      if (results?.[0]?.result?.text) return results[0].result;
       errors.push("direct executeScript returned empty text");
     } catch (err) {
       errors.push(`direct executeScript: ${err.message}`);
@@ -299,11 +287,6 @@ document.getElementById("btn-summarize").addEventListener("click", async () => {
     setStreamStatus("Step 2/3: Checking API key...", "info");
 
     const keys = await chrome.storage.local.get(["geminiApiKey", "claudeApiKey"]);
-
-    if (!window.TabMindLLM) {
-      throw new Error("llm_engine.js did not load. Verify sidepanel.html includes it.");
-    }
-
     const result = await window.TabMindLLM.runStructuredTaskWithRetry({
       modelId,
       keys,
@@ -342,6 +325,222 @@ document.getElementById("btn-summarize").addEventListener("click", async () => {
   } finally {
     btn.disabled = false;
   }
+});
+
+/* ---------- Session 3: Agentic AI Runner & Reasoning Chain UI ---------- */
+
+function setAgentSummary(text, tone = "info") {
+  const bar = document.getElementById("agent-summary-bar");
+  bar.textContent = text;
+  bar.className = `status-bar ${tone}`;
+}
+
+function appendTraceCard(evt) {
+  const trace = document.getElementById("agent-trace");
+  const card = document.createElement("div");
+
+  const head = document.createElement("div");
+  head.className = "trace-head";
+
+  const label = document.createElement("span");
+  const meta = document.createElement("span");
+
+  if (evt.type === "query") {
+    card.className = "trace-step query";
+    label.textContent = `Query ${evt.step} → ${evt.modelLabel}`;
+    meta.textContent = `History: ${evt.historyLength} msg(s)`;
+    head.append(label, meta);
+    card.appendChild(head);
+    const body = document.createElement("p");
+    body.className = "muted";
+    body.textContent = "Sending full conversation + tool schemas to LLM...";
+    card.appendChild(body);
+  } else if (evt.type === "thought") {
+    card.className = "trace-step thought";
+    label.textContent = `Step ${evt.step} • Model Thought`;
+    head.append(label, meta);
+    const body = document.createElement("p");
+    body.textContent = evt.text.slice(0, 600);
+    card.append(head, body);
+  } else if (evt.type === "llm_text") {
+    card.className = "trace-step query";
+    label.textContent = `Step ${evt.step} • LLM Response`;
+    head.append(label, meta);
+    const body = document.createElement("p");
+    body.textContent = evt.text;
+    card.append(head, body);
+  } else if (evt.type === "tool_call") {
+    card.className = "trace-step tool-call";
+    label.textContent = `Step ${evt.step} • Tool Call: ${evt.name}`;
+    meta.textContent = evt.callId ? `#${evt.callId.slice(0, 6)}` : "invoke";
+    head.append(label, meta);
+    const pre = document.createElement("pre");
+    pre.className = "trace-json";
+    pre.textContent = JSON.stringify(evt.args, null, 2);
+    card.append(head, pre);
+  } else if (evt.type === "tool_result") {
+    card.className = evt.ok ? "trace-step tool-ok" : "trace-step tool-err";
+    label.textContent = evt.ok
+      ? `Step ${evt.step} • Tool Result: ${evt.name}`
+      : `Step ${evt.step} • Tool Error: ${evt.name}`;
+    meta.textContent = `${evt.durationMs}ms`;
+    head.append(label, meta);
+    card.appendChild(head);
+
+    if (!evt.ok && evt.result?.error) {
+      const errP = document.createElement("p");
+      errP.style.color = "#fca5a5";
+      errP.textContent = evt.result.error;
+      card.appendChild(errP);
+    }
+
+    const details = document.createElement("details");
+    details.className = "trace-details";
+    details.open = !evt.ok || JSON.stringify(evt.result).length < 480;
+    const summary = document.createElement("summary");
+    summary.textContent = "View raw JSON result";
+    const pre = document.createElement("pre");
+    pre.className = "trace-json";
+    pre.textContent = JSON.stringify(evt.result, null, 2);
+    details.append(summary, pre);
+    card.appendChild(details);
+  } else if (evt.type === "final") {
+    card.className = "trace-step final";
+    label.textContent = `Final Answer (${evt.totalSteps} LLM turn(s))`;
+    meta.textContent = `${evt.totalToolCalls} tool(s)`;
+    head.append(label, meta);
+    const body = document.createElement("div");
+    body.className = "trace-final-text";
+    body.textContent = evt.text;
+    card.append(head, body);
+  }
+
+  trace.appendChild(card);
+  trace.scrollTop = trace.scrollHeight;
+}
+
+document.querySelectorAll(".agent-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.getElementById("agent-prompt").value = chip.dataset.prompt;
+  });
+});
+
+document.getElementById("btn-clear-agent").addEventListener("click", () => {
+  const trace = document.getElementById("agent-trace");
+  trace.textContent = "";
+  const p = document.createElement("p");
+  p.className = "muted";
+  p.textContent = "Trace cleared. Enter a task above and click Run Agent Loop.";
+  trace.appendChild(p);
+  document.getElementById("agent-step-badge").textContent = "Idle";
+  document.getElementById("agent-summary-bar").className = "status-bar hidden";
+});
+
+document.getElementById("btn-run-agent").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-run-agent");
+  const promptEl = document.getElementById("agent-prompt");
+  const trace = document.getElementById("agent-trace");
+  const stepBadge = document.getElementById("agent-step-badge");
+
+  const goal = promptEl.value.trim();
+  if (!goal) {
+    setAgentSummary("Enter a task or click one of the preset chips first.", "warn");
+    return;
+  }
+
+  const modelId = document.getElementById("agent-model-select").value;
+  const keys = await chrome.storage.local.get(["geminiApiKey", "claudeApiKey"]);
+
+  btn.disabled = true;
+  trace.textContent = "";
+  stepBadge.textContent = "Running…";
+  setAgentSummary("Starting multi-step agent loop...", "info");
+
+  try {
+    const res = await window.TabMindAgent.runAgentLoop({
+      modelId,
+      keys,
+      goal,
+      maxSteps: 6,
+      onEvent: (evt) => {
+        if (evt.type === "query") stepBadge.textContent = `Loop ${evt.step}`;
+        appendTraceCard(evt);
+      }
+    });
+
+    stepBadge.textContent = `Done (${res.totalSteps} turns)`;
+    setAgentSummary(
+      `Complete • ${res.totalSteps} LLM call(s) • ${res.totalToolCalls} tool call(s) • ${res.totalLatencyMs}ms • $${res.costUsd.toFixed(6)}`,
+      "ok"
+    );
+    renderPriceAlerts();
+  } catch (err) {
+    stepBadge.textContent = "Error";
+    setAgentSummary(err.message || "Agent execution failed.", "err");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------- Price Alerts Watcher UI ---------- */
+
+async function renderPriceAlerts() {
+  const container = document.getElementById("alerts-list");
+  const { priceAlerts = [] } = await chrome.storage.local.get("priceAlerts");
+  container.textContent = "";
+
+  if (priceAlerts.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "No active price alerts. Ask the Agent to set one!";
+    container.appendChild(empty);
+    return;
+  }
+
+  priceAlerts.forEach((alert) => {
+    const card = document.createElement("div");
+    card.className = "list-item";
+
+    const top = document.createElement("div");
+    top.className = "item-top";
+
+    const title = document.createElement("span");
+    title.className = "item-title";
+    title.textContent = `${alert.symbol} ${alert.direction} $${alert.targetPrice}`;
+
+    const badge = document.createElement("span");
+    badge.className = alert.triggered ? "badge alert-badge-hit" : "badge alert-badge-ok";
+    badge.textContent = alert.triggered
+      ? `Triggered @ $${alert.triggeredPrice}`
+      : `Live: $${alert.currentPrice ?? "—"}`;
+
+    top.append(title, badge);
+
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "mini-btn del";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", async () => {
+      const updated = priceAlerts.filter((a) => a.id !== alert.id);
+      await chrome.storage.local.set({ priceAlerts: updated });
+      await chrome.runtime.sendMessage({ type: "SYNC_ALERT_ALARM" });
+      renderPriceAlerts();
+    });
+
+    actions.appendChild(delBtn);
+    card.append(top, actions);
+    container.appendChild(card);
+  });
+}
+
+document.getElementById("btn-check-alerts").addEventListener("click", async () => {
+  const fb = document.getElementById("alerts-feedback");
+  fb.textContent = "Checking live prices...";
+  const res = await chrome.runtime.sendMessage({ type: "CHECK_ALERTS_NOW" });
+  fb.textContent = `Checked ${res?.checked || 0} active alert(s), triggered ${res?.triggered || 0}.`;
+  renderPriceAlerts();
 });
 
 /* ---------- 2-Model Baseline Benchmark ---------- */
@@ -487,10 +686,10 @@ async function renderHighlights(query = "") {
 
   const filtered = q
     ? highlights.filter(
-        (h) =>
-          h.text.toLowerCase().includes(q) ||
-          (h.title || "").toLowerCase().includes(q)
-      )
+      (h) =>
+        h.text.toLowerCase().includes(q) ||
+        (h.title || "").toLowerCase().includes(q)
+    )
     : highlights;
 
   container.textContent = "";
@@ -686,6 +885,7 @@ chrome.storage.onChanged.addListener((changes) => {
   }
   if (changes.workspaces) renderWorkspaces();
   if (changes.focusState || changes.focusStats) syncFocusUi();
+  if (changes.priceAlerts) renderPriceAlerts();
 });
 
 chrome.tabs.onCreated.addListener(refreshTabStats);
@@ -695,6 +895,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshTabStats();
   renderWorkspaces();
   renderHighlights();
+  renderPriceAlerts();
   syncFocusUi();
 
   const { geminiApiKey, claudeApiKey } = await chrome.storage.local.get([

@@ -365,7 +365,7 @@ window.TabMindLLM = (() => {
       model.provider === "gemini" ? keys.geminiApiKey : keys.claudeApiKey;
     if (!apiKey) {
       throw new Error(
-        `Missing ${model.provider === "gemini" ? "Gemini" : "Claude"} API key. Add it in the AI & Eval tab.`
+        `Missing ${model.provider === "gemini" ? "Gemini" : "Claude"} API key. Add it in the Eval & Keys tab.`
       );
     }
 

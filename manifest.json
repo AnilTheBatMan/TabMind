@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "TabMind — Smart Workspace, AI Summary & Focus",
-  "version": "1.0.0",
-  "description": "Auto-group tabs, save workspaces, highlight & export web notes, summarize pages, and block distractions from Chrome's Side Panel.",
+  "name": "TabMind — Agentic Workspace, AI Summary & Focus",
+  "version": "2.0.0",
+  "description": "Auto-group tabs, stream validated JSON summaries, run a multi-step Agentic AI tool loop with live price alerts, and block distractions.",
   "permissions": [
     "tabs",
     "tabGroups",
@@ -11,7 +11,8 @@
     "contextMenus",
     "alarms",
     "activeTab",
-    "scripting"
+    "scripting",
+    "notifications"
   ],
   "host_permissions": [
     "https://*/*",
@@ -28,9 +29,16 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://*/*", "http://*/*"],
-      "js": ["content.js"],
-      "css": ["content.css"],
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_idle"
     }
   ]

@@ -1,18 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TabMind</title>
   <link rel="stylesheet" href="sidepanel.css" />
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-dot"></span>
       <div>
         <h1>TabMind</h1>
-        <p class="subtitle">Workspace • Streaming JSON AI • Vault • Focus</p>
+        <p class="subtitle">Workspace • Streaming AI • Agent Loop • Focus</p>
       </div>
     </div>
     <span id="focus-pill" class="pill hidden">Focusing</span>
@@ -20,9 +22,10 @@
 
   <nav class="tabs-nav" role="tablist">
     <button class="nav-btn active" data-tab="tabs-view" type="button">Tabs</button>
-    <button class="nav-btn" data-tab="vault-view" type="button">AI & Vault</button>
+    <button class="nav-btn" data-tab="vault-view" type="button">AI</button>
+    <button class="nav-btn" data-tab="agent-view" type="button">Agent</button>
     <button class="nav-btn" data-tab="focus-view" type="button">Focus</button>
-    <button class="nav-btn" data-tab="settings-view" type="button">Eval & Keys</button>
+    <button class="nav-btn" data-tab="settings-view" type="button">Eval</button>
   </nav>
 
   <!-- VIEW 1: TABS & WORKSPACES -->
@@ -92,13 +95,78 @@
         <h2>Highlights Vault</h2>
         <button id="btn-export-md" class="link-btn" type="button">Export .md</button>
       </div>
-      <p class="tip">Tip: Select text on any webpage → Right-click → <strong>Save highlight to TabMind Vault</strong>.</p>
+      <p class="tip">Tip: Select text on any webpage → Right-click → <strong>Save highlight to TabMind Vault</strong>.
+      </p>
       <input id="vault-search" type="search" placeholder="Search saved highlights..." />
       <div id="highlights-list" class="list"></div>
     </div>
   </section>
 
-  <!-- VIEW 3: FOCUS POMODORO & DISTRACTION SHIELD -->
+  <!-- VIEW 3: AGENTIC AI MULTI-STEP TOOL LOOP -->
+  <section id="agent-view" class="view">
+    <div class="card">
+      <div class="card-head">
+        <h2>Agentic AI Runner</h2>
+        <span class="badge">5 Tools</span>
+      </div>
+
+      <label class="field-label" for="agent-model-select">Agent Model</label>
+      <select id="agent-model-select" class="select-input">
+        <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+        <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+        <option value="claude-haiku-4-5">Claude Haiku 4.5</option>
+      </select>
+
+      <div class="preset-chips">
+        <button class="agent-chip" type="button"
+          data-prompt="Find NVDA news from the last 30 days, match each news date to NVDA's exact stock price move that day (note weekends/holidays), calculate the average % move across matched trading days using the calculator tool, and save the concise summary to my TabMind Vault.">News
+          ↔ Price</button>
+        <button class="agent-chip" type="button"
+          data-prompt="Calculate the sum of the exponential values of the first 6 Fibonacci numbers (0, 1, 1, 2, 3, 5) using safe_math_calculator. Show each exponential term and the exact sum.">Fib
+          Exp Sum</button>
+        <button class="agent-chip" type="button"
+          data-prompt="Check SPY's current price, compute a target that is $5 above the current price using the math calculator, and set a price alert for SPY crossing above that target.">Set
+          Price Alert</button>
+        <button class="agent-chip" type="button"
+          data-prompt="Fetch the last 5 days of price history for SPX and explain any ticker error you encounter, then retry using the correct Yahoo Finance symbol.">Error
+          + Retry</button>
+      </div>
+
+      <label class="field-label" for="agent-prompt">Task Prompt</label>
+      <textarea id="agent-prompt" class="agent-textarea" rows="3"
+        placeholder="Ask TabMind Agent to research news + prices, calculate exact math, set a price alert, or save findings..."></textarea>
+
+      <div class="action-grid">
+        <button id="btn-run-agent" class="btn primary" type="button">Run Agent Loop</button>
+        <button id="btn-clear-agent" class="btn secondary" type="button">Clear Trace</button>
+      </div>
+
+      <div id="agent-summary-bar" class="status-bar hidden"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Reasoning Chain & Tool Log</h2>
+        <span id="agent-step-badge" class="badge">Idle</span>
+      </div>
+      <div id="agent-trace" class="trace-list">
+        <p class="muted">Pick a preset or enter a task above to watch each Query → LLM → Tool Call → Tool Result loop
+          execute live.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Price Alerts Watcher (1m Alarm)</h2>
+        <button id="btn-check-alerts" class="link-btn" type="button">Check Now</button>
+      </div>
+      <p id="alerts-feedback" class="feedback"></p>
+      <div id="alerts-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: FOCUS POMODORO & DISTRACTION SHIELD -->
   <section id="focus-view" class="view">
     <div class="card center">
       <div id="timer-display" class="timer-display">25:00</div>
@@ -124,7 +192,7 @@
     </div>
   </section>
 
-  <!-- VIEW 4: API KEYS & 2-MODEL BASELINE BENCHMARK -->
+  <!-- VIEW 5: API KEYS & 2-MODEL BASELINE BENCHMARK -->
   <section id="settings-view" class="view">
     <div class="card">
       <h2>API Keys (Stored Locally)</h2>
@@ -175,6 +243,9 @@
   </section>
 
   <script src="llm_engine.js"></script>
+  <script src="agent_tools.js"></script>
+  <script src="agent_engine.js"></script>
   <script src="sidepanel.js"></script>
 </body>
+
 </html>

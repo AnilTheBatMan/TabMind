@@ -52,7 +52,7 @@ h1 {
 }
 
 .subtitle {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
 }
 
@@ -71,8 +71,8 @@ h1 {
 
 .tabs-nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
   background: var(--surface);
   padding: 4px;
   border-radius: 10px;
@@ -83,9 +83,9 @@ h1 {
   background: transparent;
   border: none;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 7px 4px;
+  padding: 7px 2px;
   border-radius: 7px;
   cursor: pointer;
 }
@@ -146,11 +146,16 @@ h1 {
   color: #fff;
 }
 
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .btn.primary {
   background: var(--accent);
 }
 
-.btn.primary:hover {
+.btn.primary:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
@@ -159,7 +164,7 @@ h1 {
   border: 1px solid var(--border);
 }
 
-.btn.secondary:hover {
+.btn.secondary:hover:not(:disabled) {
   background: #334155;
 }
 
@@ -209,7 +214,8 @@ h2 {
 
 input[type="text"],
 input[type="search"],
-input[type="password"] {
+input[type="password"],
+.agent-textarea {
   width: 100%;
   background: var(--bg);
   color: var(--text);
@@ -217,10 +223,18 @@ input[type="password"] {
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 12.5px;
+  font-family: inherit;
+}
+
+.agent-textarea {
+  resize: vertical;
+  line-height: 1.45;
+  margin-bottom: 10px;
 }
 
 #vault-search,
-#gemini-key {
+#gemini-key,
+#claude-key {
   margin-bottom: 10px;
 }
 
@@ -249,7 +263,7 @@ input[type="password"] {
 }
 
 .badge {
-  font-size: 11px;
+  font-size: 10.5px;
   background: var(--surface-2);
   color: #cbd5e1;
   padding: 2px 8px;
@@ -320,6 +334,7 @@ input[type="password"] {
   padding-left: 8px;
   margin: 6px 0;
   line-height: 1.45;
+  white-space: pre-wrap;
 }
 
 .item-actions {
@@ -403,6 +418,7 @@ input[type="password"] {
   color: var(--muted);
   margin-bottom: 5px;
 }
+
 /* Session 2: Streaming Console, Schema Badges & Benchmark Table */
 .select-input {
   width: 100%;
@@ -412,10 +428,6 @@ input[type="password"] {
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 12.5px;
-  margin-bottom: 10px;
-}
-
-#claude-key {
   margin-bottom: 10px;
 }
 
@@ -507,4 +519,126 @@ input[type="password"] {
   background: var(--bg);
   color: #cbd5e1;
   font-weight: 700;
+}
+
+/* Session 3: Agentic Reasoning Chain & Price Alerts */
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.agent-chip {
+  background: var(--bg);
+  color: #c7d2fe;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.agent-chip:hover {
+  border-color: var(--accent);
+  background: rgba(99, 102, 241, 0.2);
+}
+
+.trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 430px;
+  overflow-y: auto;
+}
+
+.trace-step {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.trace-step.query {
+  border-left-color: #818cf8;
+}
+
+.trace-step.thought {
+  border-left-color: #94a3b8;
+  color: #cbd5e1;
+  font-style: italic;
+}
+
+.trace-step.tool-call {
+  border-left-color: #f59e0b;
+}
+
+.trace-step.tool-ok {
+  border-left-color: #10b981;
+}
+
+.trace-step.tool-err {
+  border-left-color: #ef4444;
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.trace-step.final {
+  border-left-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.06);
+}
+
+.trace-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #e2e8f0;
+  margin-bottom: 4px;
+}
+
+.trace-json {
+  background: #020617;
+  color: #93c5fd;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 1.4;
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-top: 4px;
+}
+
+.trace-final-text {
+  white-space: pre-wrap;
+  font-size: 12px;
+  color: #f8fafc;
+  line-height: 1.5;
+}
+
+.trace-details summary {
+  cursor: pointer;
+  color: #a5b4fc;
+  font-size: 10.5px;
+  margin-top: 3px;
+}
+
+.alert-badge-ok {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.alert-badge-hit {
+  background: rgba(220, 38, 38, 0.25);
+  color: #fca5a5;
 }
